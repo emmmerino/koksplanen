@@ -1684,3 +1684,29 @@ export const MORE_DISHES = [
   ]
  }
 ];
+
+// Delar att kombinera i veckomenyn: ett protein och en kolhydrat i stället för en hel rätt.
+// kind = "protein" eller "kolhydrat". Mängderna gäller cirka 4 portioner.
+const P = (id, kind, name, ingredients) => ({ id, kind, name, ingredients: ingredients.map(([n, m = ""]) => ({ n, m })) });
+export const SEED_PARTS = [
+  P("p-kottbullar", "protein", "Köttbullar", [["Köttbullar", "500 g"], ["Lingonsylt"]]),
+  P("p-falukorv", "protein", "Falukorv", [["Falukorv", "1 st"], ["Ketchup"]]),
+  P("p-grillkorv", "protein", "Grillkorv", [["Grillkorv", "8 st"], ["Senap"]]),
+  P("p-kycklingfile", "protein", "Kycklingfilé", [["Kycklingfilé", "600 g"]]),
+  P("p-kycklinglar", "protein", "Kycklinglårfilé", [["Kycklinglårfilé", "600 g"]]),
+  P("p-flaskfile", "protein", "Fläskfilé", [["Fläskfilé", "600 g"], ["Bearnaisesås", "1 paket"]]),
+  P("p-pannbiff", "protein", "Pannbiff", [["Nötfärs", "500 g"], ["Gul lök", "2 st"], ["Gräddsås", "1 paket"]]),
+  P("p-fiskpinnar", "protein", "Fiskpinnar", [["Fiskpinnar", "1 paket"], ["Remouladsås", "1 paket"]]),
+  P("p-lax", "protein", "Laxfilé", [["Laxfilé", "500 g"], ["Citron", "1 st"]]),
+  P("p-torsk", "protein", "Torskfilé", [["Torskfilé", "500 g"], ["Citron", "1 st"]]),
+  P("p-halloumi", "protein", "Halloumi", [["Halloumi", "2 paket"]]),
+  P("k-makaroner", "kolhydrat", "Makaroner", [["Makaroner", "4 port"]]),
+  P("k-spaghetti", "kolhydrat", "Spaghetti", [["Spaghetti", "4 port"]]),
+  P("k-ris", "kolhydrat", "Ris", [["Ris", "4 port"]]),
+  P("k-potatis", "kolhydrat", "Kokt potatis", [["Potatis", "1 kg"]]),
+  P("k-mos", "kolhydrat", "Potatismos", [["Potatis", "1 kg"], ["Mjölk", "2 dl"], ["Smör", "2 msk"]]),
+  P("k-klyftpotatis", "kolhydrat", "Klyftpotatis", [["Potatis", "1 kg"], ["Olivolja"]]),
+  P("k-pommes", "kolhydrat", "Pommes frites", [["Pommes frites", "1 påse"]]),
+  P("k-bulgur", "kolhydrat", "Bulgur", [["Bulgur", "4 port"]]),
+  P("k-nudlar", "kolhydrat", "Äggnudlar", [["Äggnudlar", "1 paket"]]),
+];
