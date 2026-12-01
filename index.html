@@ -191,6 +191,14 @@ nav.tabs .badge.alert{background:var(--danger);color:#fff}
 .shared{font-size:.78rem;color:var(--accent);font-weight:600;margin-top:2px}
 .pkhead{font:600 .72rem/1 var(--body);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);padding:10px 12px 6px;border-top:1px solid var(--line)}
 .pkhead:first-child{border-top:0}
+.fold{margin-top:10px}
+.fold summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;font:700 1.05rem var(--display)}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:-4px 4px 0 0;order:3}
+.fold[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+.fold summary .count{margin-left:auto}
+.fold[open] summary{border-radius:var(--r) var(--r) 0 0;border-bottom:0}
+.fold[open] .list{border-radius:0 0 var(--r) var(--r)}
 .havebox{margin-top:10px}
 .havebox summary{cursor:pointer;color:var(--muted);font-weight:600;font-size:.9rem;padding:8px 2px}
 .havebox .list{margin-top:4px}
@@ -255,9 +263,7 @@ textarea.field{min-height:180px;resize:vertical;width:100%;line-height:1.5}
     <button class="buybtn" id="buyOpen" type="button"></button>
     <div id="speed"></div>
     <div class="list" id="days"></div>
-    <div class="total" id="weekCost" hidden></div>
     <div class="row" style="margin-top:12px"><button class="btn ghost" id="fillRandom" style="width:100%">Slumpa tomma middagar</button></div>
-    <div class="pairs" id="pairs" hidden></div>
   </section>
 
   <!-- RÄTTER -->
@@ -553,8 +559,6 @@ function renderPlan(){
     </div>`;
   }).join("");
   renderSpeed();
-  renderWeekCost(ds);
-  renderPairs();
   renderBuyBtn();
 }
 
@@ -578,19 +582,6 @@ $("#fillRandom").addEventListener("click", async () => {
   }
   toast(n ? `Fyllde ${n} middagar. Tryck på en för att byta.` : "Alla middagar är redan valda");
 });
-
-function renderWeekCost(ds){
-  let sum = 0, n = 0, missing = 0;
-  for (const d of ds){
-    const day = S.days[keyOf(d)] || {};
-    const m = day.dinner;
-    if (!hasFood(m)) continue;
-    const parts = mealDishes(m), cs = parts.map(dishCost); n++;
-    if (parts.length && cs.every(Boolean)) sum += cs.reduce((a, b) => a + b, 0); else { missing++; sum += cs.filter(Boolean).reduce((a, b) => a + b, 0); }
-  }
-  const el = $("#weekCost"); el.hidden = !n;
-  el.innerHTML = `<span>Uppskattad matkostnad för ${n} ${n === 1 ? "middag" : "middagar"}${missing ? ` · ${missing} utan pris` : ""}</span><b>≈ ${kr(sum)}</b>`;
-}
 
 /* Speed dinner: en reservrätt som alltid ska vara vald. Används den måste en ny väljas. */
 const speedDish = () => { const id = S.meta && S.meta.speed && S.meta.speed.dishId; return id ? dishById(id) : null; };
@@ -671,22 +662,6 @@ function weekPairs(){
   return out;
 }
 const topPairs = (pairs, n) => [...pairs].filter(([, p]) => p.score >= 15).sort((a, b) => b[1].score - a[1].score || dishTaste(dishById(b[0])) - dishTaste(dishById(a[0]))).slice(0, n);
-function renderPairs(){
-  const el = $("#pairs"), top = topPairs(weekPairs(), 3);
-  const free = weekDates().map(keyOf).find(k => !(S.days[k] && S.days[k].dinner));
-  el.hidden = !top.length || !free;
-  if (el.hidden) return;
-  el.innerHTML = `<h3>Passar ihop med veckans rätter</h3><div class="opts">` + top.map(([id, p]) => `<button type="button" data-pair="${esc(id)}"><span><b>${esc(dishById(id).name)}</b><small>Delar ${esc(p.shared.join(", ").toLowerCase())}</small></span><span class="add">+ Lägg till</span></button>`).join("") + `</div>`;
-}
-$("#pairs").addEventListener("click", e => {
-  const b = e.target.closest("[data-pair]"); if (!b) return;
-  const k = weekDates().map(keyOf).find(k => !(S.days[k] && S.days[k].dinner));
-  if (!k) return toast("Alla middagar är redan valda");
-  saveMeal(k, { type: "dish", dishId: b.dataset.pair }, "dinner");
-  const d = new Date(k + "T12:00:00");
-  toast(`${dishById(b.dataset.pair).name} lagd på ${DAYS[d.getDay()].toLowerCase()}`);
-});
-
 /* Att handla till veckan.
    Varje middag minns vilka av sina varor som redan är hanterade (tillagda eller bortrensade).
    En ny eller bytt middag har inga hanterade varor, så dess varor dyker upp som nya förslag. */
@@ -910,13 +885,23 @@ function renderDishes(){
   const dishRow = x => `<div class="dish" data-dish="${esc(x.id)}"><div class="t"><div class="n">${esc(x.name)}${x.builtin ? "" : `<span class="tag">egen</span>`}</div><div class="i">${esc((x.ingredients||[]).map(i => i.m ? `${i.n} ${i.m}` : i.n).join(", ")) || "Inga ingredienser"}</div>
       <div class="rate"><span>Nyttig ${stars(dishHealth(x), "health")}${dishKcal(x) ? ` ${dishKcal(x)} kcal` : ""}</span><span>Gott ${stars(dishTaste(x), "taste")}</span></div></div><span class="price${dishCost(x) ? "" : " none"}">${dishCost(x) ? "≈ " + kr(dishCost(x)) : "inget pris"}</span></div>`;
   const sections = [["", "Rätter"], ["protein", "Proteiner"], ["kolhydrat", "Kolhydrater"]]
-    .map(([kind, title]) => [title, ds.filter(x => (isPart(x) ? x.kind : "") === kind)]).filter(([, g]) => g.length);
+    .map(([kind, title]) => [title, ds.filter(x => (isPart(x) ? x.kind : "") === kind), kind]).filter(([, g]) => g.length);
   $("#dishList").innerHTML = moreBtn + partsBtn + `<div class="spread" style="margin:0 2px 8px"><span class="count">${ds.length} av ${S.dishes.length}</span>
       <select class="sortsel" id="dishSort" aria-label="Sortera">${[["name","Sortera: Namn"],["taste","Godast först"],["health","Nyttigast först"],["cost","Billigast först"]].map(([k,n]) => `<option value="${k}"${(S.dishSort || "name") === k ? " selected" : ""}>${n}</option>`).join("")}</select></div>` +
-    (ds.length ? sections.map(([title, g]) => `<div class="group"><h3><span>${title}</span><span>${g.length}</span></h3><div class="list">${g.map(dishRow).join("")}</div></div>`).join("")
+    // Hopfällda grupper. Vid sökning fälls de grupper som har träffar ut.
+    (ds.length ? sections.map(([title, g, kind]) => `<details class="fold" data-fold="${kind}"${q || S.folds[kind] ? " open" : ""}><summary><span>${title}</span><span class="count">${g.length}</span></summary><div class="list">${g.map(dishRow).join("")}</div></details>`).join("")
       : `<div class="empty">Ingen rätt matchar "${esc(S.search)}".</div>`);
 }
 $("#dishSearch").addEventListener("input", e => { S.search = e.target.value; renderDishes(); });
+// Kom ihåg vilka grupper som är utfällda (inte när de fälls ut av en sökning).
+S.folds = {};
+try { S.folds = JSON.parse(localStorage.getItem("kp-folds") || "{}") || {}; } catch {}
+$("#dishList").addEventListener("toggle", e => {
+  const f = e.target.closest && e.target.closest("[data-fold]"); if (!f || norm(S.search)) return;
+  if (!!S.folds[f.dataset.fold] === f.open) return;
+  S.folds[f.dataset.fold] = f.open;
+  try { localStorage.setItem("kp-folds", JSON.stringify(S.folds)); } catch {}
+}, true);
 try { S.dishSort = localStorage.getItem("kp-dishsort") || "name"; } catch { S.dishSort = "name"; }
 $("#dishList").addEventListener("change", e => { if (e.target.id !== "dishSort") return; S.dishSort = e.target.value; try { localStorage.setItem("kp-dishsort", S.dishSort); } catch {} renderDishes(); });
 $("#newDish").addEventListener("click", () => editDish(null));
