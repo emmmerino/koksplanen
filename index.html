@@ -60,14 +60,12 @@ h2{font:700 1.25rem/1.15 var(--display);margin:0;text-wrap:balance}
 /* Bottenflikar */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom,0px);padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
-nav.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+nav.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr)}
 nav.tabs button{background:none;border:0;padding:10px 4px 12px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-weight:600;font-size:.8rem}
 nav.tabs button svg{width:24px;height:24px}
 .who-pick{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .who-pick button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:9px 16px;min-height:40px;font-weight:600;font-size:.92rem;color:var(--ink)}
 .who-pick button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-#wishFilter button{padding:7px 12px;min-height:36px;font-size:.85rem;font-weight:500}
-#wishFilter{gap:4px}
 .who-pick .lbl{align-self:center;font-size:.8rem;color:var(--muted);margin-right:2px}
 nav.tabs button[aria-selected="true"]{color:var(--accent)}
 nav.tabs button{position:relative}
@@ -247,14 +245,6 @@ textarea.field{min-height:180px;resize:vertical;width:100%;line-height:1.5}
     <div id="shopList"></div>
   </section>
 
-  <!-- STÖRRE KÖP -->
-  <section id="v-wish" hidden>
-    <button class="btn addbig" id="wishOpen" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Lägg till sak</button>
-    <div class="who-pick" id="wishFilter" role="group" aria-label="Visa"></div>
-    <div class="total" id="wishTotal" hidden></div>
-    <div id="wishList"></div>
-  </section>
-
   <!-- VECKOMENY -->
   <section id="v-plan" hidden>
     <div class="weeknav">
@@ -284,7 +274,6 @@ textarea.field{min-height:180px;resize:vertical;width:100%;line-height:1.5}
 <nav class="tabs" role="tablist" hidden>
   <div class="in">
     <button role="tab" data-v="shop" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14l-1.5 12.5a1 1 0 0 1-1 .9h-9a1 1 0 0 1-1-.9z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span>Handla<span class="badge" id="shopBadge" hidden></span></span></button>
-    <button role="tab" data-v="wish" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v8H4v-8"/><rect x="2.5" y="7" width="19" height="5" rx="1"/><path d="M12 7v13M12 7c-1.5-3-5-3.5-5-1s5 1 5 1zM12 7c1.5-3 5-3.5 5-1s-5 1-5 1z"/></svg><span>Större köp</span></button>
     <button role="tab" data-v="plan" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span>Veckomeny<span class="badge alert" id="planBadge" hidden></span></span></button>
     <button role="tab" data-v="dish" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h16a8 8 0 0 1-16 0z"/><path d="M12 9V5M8.5 9.5 7 6M15.5 9.5 17 6"/></svg><span>Rätter</span></button>
   </div>
@@ -297,7 +286,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { FIREBASE_CONFIG } from "./config.js";
-import { SEED_DISHES, MORE_DISHES } from "./seed.js";
+import { SEED_DISHES, MORE_DISHES, SEED_PARTS } from "./seed.js";
 import { estimateDish, estimateKcal, healthStars, ingredientCost } from "./prices.js";
 import { canonical, sumAmounts, isTrivial, isPantry } from "./ingredients.js";
 (() => {
@@ -364,7 +353,7 @@ const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); retu
 const today0 = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
 
 /* ---------- Tillstånd ---------- */
-const S = { items: [], dishes: [], days: {}, weeks: {}, wishes: [], wishWho: "hemmet", wishFilter: "", view: "shop", offset: 0, search: "", names: {}, meta: {} };
+const S = { items: [], dishes: [], days: {}, weeks: {}, view: "shop", offset: 0, search: "", names: {}, meta: {} };
 let db = null, me = null, myName = "", fsRef = null;
 
 function toast(msg){
@@ -379,11 +368,11 @@ function showErr(e){
 }
 
 /* ---------- Flikar ---------- */
-const TITLES = { shop:"Handla", wish:"Större köp", plan:"Veckomeny", dish:"Rätter" };
+const TITLES = { shop:"Handla", plan:"Veckomeny", dish:"Rätter" };
 function setView(v){
   S.view = v;
   for (const b of document.querySelectorAll("nav.tabs button")) b.setAttribute("aria-selected", String(b.dataset.v === v));
-  $("#v-shop").hidden = v !== "shop"; $("#v-wish").hidden = v !== "wish"; $("#v-plan").hidden = v !== "plan"; $("#v-dish").hidden = v !== "dish";
+  $("#v-shop").hidden = v !== "shop"; $("#v-plan").hidden = v !== "plan"; $("#v-dish").hidden = v !== "dish";
   $("#viewTitle").textContent = TITLES[v];
   try { localStorage.setItem("kp-view", v); } catch {}
   render(); window.scrollTo(0,0);
@@ -520,95 +509,22 @@ function renderShop(){
   renderQuick();
 }
 
-/* ---------- Större köp ---------- */
-const PEOPLE = [["emanuel","Emanuel"],["sofia","Sofia"],["leah","Leah"],["hemmet","Hemmet"]];
-const PERSON = Object.fromEntries(PEOPLE);
-try { const w = localStorage.getItem("kp-wishwho"); if (PERSON[w]) S.wishWho = w; } catch {}
-function drawWishPickers(){
-  $("#wishFilter").innerHTML = `<span class="lbl">Visa:</span>` + [["","Alla"], ...PEOPLE].map(([k,n]) => `<button type="button" data-f="${k}" aria-pressed="${S.wishFilter === k}">${n}</button>`).join("");
-}
-$("#wishFilter").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; S.wishFilter = b.dataset.f; renderWish(); });
-$("#wishOpen").addEventListener("click", () => editWish(null));
-$("#wishList").addEventListener("click", async e => {
-  if (e.target.closest("#clearWishDone")){
-    const done = S.wishes.filter(w => w.done && (!S.wishFilter || w.who === S.wishFilter));
-    for (const w of done){ try { await db.doc("wishes/" + w.id).delete(); } catch(err){ showErr(err); break; } }
-    return toast(`Rensade ${done.length} köpta saker`);
-  }
-  const row = e.target.closest("[data-id]"); if (!row) return;
-  const w = S.wishes.find(x => x.id === row.dataset.id); if (!w) return;
-  if (e.target.closest(".x")) db.doc("wishes/" + w.id).delete().catch(showErr);
-  else if (e.target.closest(".price")) editWish(w);
-  else if (e.target.closest(".tick, .txt")) db.doc("wishes/" + w.id).update({ done: !w.done, doneAt: !w.done ? Date.now() : null }).catch(showErr);
-});
-function wishRow(w){
-  const meta = [w.note, w.addedByName ? "tillagd av " + w.addedByName : ""].filter(Boolean).join(" · ");
-  return `<div class="item${w.done ? " done" : ""}" data-id="${esc(w.id)}">
-    <button class="tick" aria-label="${w.done ? "Markera som ej köpt" : "Markera som köpt"}: ${esc(w.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-    <div class="txt"><div class="name">${esc(w.name)}</div>${meta ? `<div class="meta">${esc(meta)}</div>` : ""}</div>
-    <button class="price${w.price ? "" : " none"}" type="button" aria-label="Ändra ${esc(w.name)}">${w.price ? "≈ " + kr(w.price) : "+ pris"}</button>
-    <button class="x" aria-label="Ta bort ${esc(w.name)}">×</button></div>`;
-}
-const sumPrice = ws => ws.reduce((a, w) => a + (w.price || 0), 0);
-// w = null betyder ny sak. Arket stannar öppet efter "Lägg till" så att man kan fylla på flera.
-function editWish(w){
-  const isNew = !w;
-  w = w || { name: "", note: "", price: null, who: S.wishFilter || S.wishWho };
-  openSheet(`<h2>${isNew ? "Lägg till sak" : "Ändra"}</h2>
-    <form class="stack" id="wForm">
-      <div><label class="l" for="wName">Vad</label><input class="field" id="wName" value="${esc(w.name)}" placeholder="t.ex. Vinterskor" autocomplete="off" autocapitalize="sentences"${isNew ? "" : " required"}></div>
-      <div><label class="l" for="wNote">Anteckning</label><input class="field" style="width:100%" id="wNote" value="${esc(w.note || "")}" placeholder="t.ex. storlek 38"></div>
-      <div><label class="l" for="wPrice">Ungefärligt pris (kr)</label><input class="field" style="width:100%" id="wPrice" type="number" inputmode="numeric" min="0" step="1" value="${w.price || ""}" placeholder="t.ex. 800"></div>
-      <div><span class="l">Till</span><div class="who-pick" id="wWho" style="margin-top:0">${PEOPLE.map(([k,n]) => `<button type="button" data-who="${k}" aria-pressed="${(w.who || "hemmet") === k}">${n}</button>`).join("")}</div></div>
-      <div class="sheetbar"><button type="button" class="btn ghost" id="wCancel">${isNew ? "Klar" : "Avbryt"}</button><button class="btn" type="submit">${isNew ? "Lägg till" : "Spara"}</button></div>
-    </form>`, () => {
-    if (isNew) setTimeout(() => $("#wName").focus(), 60);
-    let who = PERSON[w.who] ? w.who : "hemmet";
-    $("#wWho").addEventListener("click", e => { const b = e.target.closest("[data-who]"); if (!b) return; who = b.dataset.who; for (const x of $("#wWho").children) x.setAttribute("aria-pressed", String(x.dataset.who === who)); });
-    $("#wCancel").addEventListener("click", closeSheet);
-    $("#wForm").addEventListener("submit", async e => {
-      e.preventDefault();
-      // Läs fälten innan arket stängs, annars finns de inte längre.
-      const upd = { name: cap($("#wName").value), note: $("#wNote").value.trim(), price: toPrice($("#wPrice").value), who };
-      if (!upd.name) return $("#wName").focus();
-      if (isNew){
-        S.wishWho = who; try { localStorage.setItem("kp-wishwho", who); } catch {}
-        $("#wName").value = ""; $("#wNote").value = ""; $("#wPrice").value = ""; $("#wName").focus();
-        await db.collection("wishes").add({ ...upd, done: false, createdAt: Date.now(), doneAt: null, addedBy: me || null, addedByName: myName }).catch(showErr);
-        return toast(`${upd.name} tillagd för ${PERSON[who]}`);
-      }
-      closeSheet();
-      await db.doc("wishes/" + w.id).update(upd).catch(showErr);
-    });
-  });
-}
-function renderWish(){
-  drawWishPickers();
-  const vis = S.wishes.filter(w => !S.wishFilter || w.who === S.wishFilter);
-  const open = vis.filter(w => !w.done).sort((a,b) => a.createdAt - b.createdAt);
-  const done = vis.filter(w => w.done).sort((a,b) => (b.doneAt||0) - (a.doneAt||0));
-  let html = "";
-  if (!open.length && !done.length) html = `<div class="empty"><strong>Inget här än</strong>Tryck på "Lägg till sak" och skriv in det som behöver köpas, till exempel vinterskor till Leah.</div>`;
-  else if (!open.length) html = `<div class="empty"><strong>Allt är köpt</strong>Inget kvar på listan just nu.</div>`;
-  for (const [k, label] of PEOPLE){
-    const g = open.filter(w => (PERSON[w.who] ? w.who : "hemmet") === k);
-    if (!g.length) continue;
-    const sum = sumPrice(g);
-    html += `<div class="group"><h3><span>${label}</span><span>${g.length} st${sum ? " · ≈ " + kr(sum) : ""}</span></h3><div class="list">${g.map(wishRow).join("")}</div></div>`;
-  }
-  if (done.length) html += `<div class="group"><h3><span>Köpt</span><button class="btn ghost small" id="clearWishDone" type="button">Rensa köpta (${done.length})</button></h3><div class="list">${done.slice(0,40).map(wishRow).join("")}</div></div>`;
-  $("#wishList").innerHTML = html;
-  const total = sumPrice(open), missing = open.filter(w => !w.price).length;
-  $("#wishTotal").hidden = !open.length;
-  $("#wishTotal").innerHTML = `<span>Kvar att köpa${S.wishFilter ? " för " + PERSON[S.wishFilter] : ""}${missing ? ` · ${missing} utan pris` : ""}</span><b>≈ ${kr(total)}</b>`;
-}
-
 /* ---------- Veckomeny ---------- */
 const dishById = id => S.dishes.find(d => d.id === id);
+// Rätter har inget kind. Delar har kind "protein" eller "kolhydrat" och kombineras i veckomenyn.
+const KINDS = [["", "Hel rätt"], ["protein", "Protein"], ["kolhydrat", "Kolhydrat"]];
+const isPart = d => d && (d.kind === "protein" || d.kind === "kolhydrat");
+const fullDishes = () => S.dishes.filter(d => !isPart(d));
+const partsOf = kind => S.dishes.filter(d => d.kind === kind);
+// Rätterna (eller delarna) som en middag består av.
+const mealDishes = m => !m ? [] : m.type === "combo" ? [m.proteinId, m.carbId].filter(Boolean).map(dishById).filter(Boolean) : m.dishId ? [dishById(m.dishId)].filter(Boolean) : [];
+const hasFood = m => !!(m && (m.dishId || m.type === "combo"));
+const comboName = m => [m.proteinId, m.carbId].filter(Boolean).map(id => { const d = dishById(id); return d ? d.name : "?"; }).join(" + ");
 function mealLabel(m){
   if (!m) return "";
   if (m.type === "rester") return "Rester";
   if (m.type === "out") return "Äta borta";
+  if (m.type === "combo") return comboName(m) || "Borttagen rätt";
   if (m.dishId){ const d = dishById(m.dishId); return d ? d.name : (m.text || "Borttagen rätt"); }
   return m.text || "";
 }
@@ -647,14 +563,15 @@ $("#days").addEventListener("click", e => {
 $("#prevW").addEventListener("click", () => { S.offset--; renderPlan(); });
 $("#nextW").addEventListener("click", () => { S.offset++; renderPlan(); });
 $("#fillRandom").addEventListener("click", async () => {
-  if (!S.dishes.length) return toast("Lägg till rätter först");
+  const all = fullDishes();
+  if (!all.length) return toast("Lägg till rätter först");
   const ds = weekDates().map(keyOf);
   const used = new Set(ds.map(k => S.days[k]?.dinner?.dishId).filter(Boolean));
-  let pool = S.dishes.filter(d => !used.has(d.id)).sort(() => Math.random() - .5);
+  let pool = all.filter(d => !used.has(d.id)).sort(() => Math.random() - .5);
   let n = 0;
   for (const k of ds){
     if (S.days[k]?.dinner) continue;
-    if (!pool.length) pool = S.dishes.slice().sort(() => Math.random() - .5);
+    if (!pool.length) pool = all.slice().sort(() => Math.random() - .5);
     const d = pool.shift(); await saveMeal(k, { type: "dish", dishId: d.id }, "dinner"); n++;
   }
   toast(n ? `Fyllde ${n} middagar. Tryck på en för att byta.` : "Alla middagar är redan valda");
@@ -665,9 +582,9 @@ function renderWeekCost(ds){
   for (const d of ds){
     const day = S.days[keyOf(d)] || {};
     const m = day.dinner;
-    if (!m || !m.dishId) continue;
-    const c = dishCost(dishById(m.dishId)); n++;
-    if (c) sum += c; else missing++;
+    if (!hasFood(m)) continue;
+    const parts = mealDishes(m), cs = parts.map(dishCost); n++;
+    if (parts.length && cs.every(Boolean)) sum += cs.reduce((a, b) => a + b, 0); else { missing++; sum += cs.filter(Boolean).reduce((a, b) => a + b, 0); }
   }
   const el = $("#weekCost"); el.hidden = !n;
   el.innerHTML = `<span>Uppskattad matkostnad för ${n} ${n === 1 ? "middag" : "middagar"}${missing ? ` · ${missing} utan pris` : ""}</span><b>≈ ${kr(sum)}</b>`;
@@ -684,7 +601,7 @@ function renderSpeed(){
 $("#speed").addEventListener("click", e => { if (e.target.closest("[data-speed]")) openSpeedPicker(false); });
 // Tvinga fram ett val när speed dinner saknas och det finns rätter att välja bland.
 function ensureSpeed(){
-  if (S.view !== "plan" || !S.metaLoaded || !S.dishes.length || speedDish() || $("#sheetHost").innerHTML) return;
+  if (S.view !== "plan" || !S.metaLoaded || !fullDishes().length || speedDish() || $("#sheetHost").innerHTML) return;
   openSpeedPicker(true);
 }
 async function useSpeed(k){
@@ -708,7 +625,7 @@ function openSpeedPicker(forced, justUsed){
     </div>`, sheet => {
     const draw = () => {
       const q = norm($("#spSearch").value);
-      const ds = S.dishes.filter(x => x.id !== justUsed && (!q || norm(x.name).includes(q)));
+      const ds = fullDishes().filter(x => x.id !== justUsed && (!q || norm(x.name).includes(q)));
       $("#spList").innerHTML = ds.map(x => `<div class="dish${cur && cur.id === x.id ? " pair" : ""}" data-sp="${esc(x.id)}"><div class="t"><div class="n">${esc(x.name)}</div><div class="i">${esc((x.ingredients||[]).map(i => i.n).join(", "))}</div></div>${dishCost(x) ? `<span class="count">≈ ${kr(dishCost(x))}</span>` : ""}</div>`).join("")
         || `<div class="dish" style="cursor:default"><div class="t sub">Ingen rätt matchar.</div></div>`;
     };
@@ -736,12 +653,12 @@ function weekPairs(){
   const chosen = new Set(), keys = new Map();
   for (const d of weekDates()){
     const day = S.days[keyOf(d)] || {};
-    if (day.dinner && day.dinner.dishId) chosen.add(day.dinner.dishId);
+    for (const x of mealDishes(day.dinner)) chosen.add(x.id);
   }
   for (const id of chosen){ const d = dishById(id); if (d) for (const k of dishKeys(d)) keys.set(k, canonical(k).name); }
   if (!keys.size) return new Map();
   const out = new Map();
-  for (const d of S.dishes){
+  for (const d of fullDishes()){
     if (chosen.has(d.id)) continue;
     const shared = [...dishKeys(d)].filter(k => keys.has(k));
     if (!shared.length) continue;
@@ -776,14 +693,13 @@ function weekIngredients(dates = weekDates()){
   for (const d of dates){
     const k = keyOf(d), m = (S.days[k] || {}).dinner;
     // Speed dinner-varorna lades på listan när rätten valdes som reserv.
-    if (!m || !m.dishId || m.speed) continue;
-    const dish = dishById(m.dishId); if (!dish) continue;
-    const done = m.handled || {};
-    for (const ing of dish.ingredients || []){
+    if (!hasFood(m) || m.speed) continue;
+    const label = mealLabel(m), done = m.handled || {};
+    for (const dish of mealDishes(m)) for (const ing of dish.ingredients || []){
       const c = canonical(ing.n);
       if (!c.key || isStaple(c.name) || isStaple(ing.n) || done[c.key]) continue;
       if (!map.has(c.key)) map.set(c.key, { key: c.key, name: c.name, amts: [], dishes: new Set(), days: new Set() });
-      const e = map.get(c.key); if (ing.m) e.amts.push(ing.m); e.dishes.add(dish.name); e.days.add(k);
+      const e = map.get(c.key); if (ing.m) e.amts.push(ing.m); e.dishes.add(label); e.days.add(k);
     }
   }
   // Summera samma vara: 400 g + 400 g blir 800 g.
@@ -815,7 +731,7 @@ async function markHandled(entries){
 
 function renderBuyBtn(){
   const list = suggestions(), n = list.length;
-  const any = weekDates().some(d => { const m = (S.days[keyOf(d)] || {}).dinner; return m && m.dishId; });
+  const any = weekDates().some(d => hasFood((S.days[keyOf(d)] || {}).dinner));
   const b = $("#buyOpen");
   b.className = "buybtn" + (n ? "" : " calm");
   b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14l-1.5 12.5a1 1 0 0 1-1 .9h-9a1 1 0 0 1-1-.9z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
@@ -890,33 +806,75 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !sheetLock
 function openPicker(k, which){
   const d = new Date(k + "T12:00:00");
   const label = `Middag ${DAYS[d.getDay()].toLowerCase()} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  const cur = (S.days[k] || {})[which];
+  const hasParts = partsOf("protein").length || partsOf("kolhydrat").length;
+  // Läge: hel rätt eller protein + kolhydrat. Öppnas i det läge middagen redan har, annars det senast använda.
+  let mode = "dish";
+  try { mode = localStorage.getItem("kp-pickmode") || "dish"; } catch {}
+  if (cur && cur.type === "combo") mode = "combo"; else if (cur && cur.dishId) mode = "dish";
+  if (!hasParts) mode = "dish";
+  let prot = cur && cur.type === "combo" ? cur.proteinId || "" : "", carb = cur && cur.type === "combo" ? cur.carbId || "" : "";
   openSheet(`<h2>${label}</h2>
     <div class="stack">
-      <input class="field" id="pkSearch" placeholder="Sök bland ${S.dishes.length} rätter eller skriv något eget" autocomplete="off">
-      <div class="row">
-        <button class="btn small" data-pk="out">Äta borta</button>
-        <button class="btn ghost small" data-pk="rester">Rester</button>
-        <button class="btn ghost small" data-pk="text">Använd det jag skrev</button>
-        <button class="btn ghost small" data-pk="clear">Töm</button>
+      ${hasParts ? `<div class="who-pick" id="pkMode" role="group" aria-label="Välj" style="margin-top:0"><button type="button" data-mode="dish">Hel rätt</button><button type="button" data-mode="combo">Protein + kolhydrat</button></div>` : ""}
+      <div id="pkDish" class="stack">
+        <input class="field" id="pkSearch" placeholder="Sök bland ${fullDishes().length} rätter eller skriv något eget" autocomplete="off">
+        <div class="row">
+          <button class="btn small" data-pk="out">Äta borta</button>
+          <button class="btn ghost small" data-pk="rester">Rester</button>
+          <button class="btn ghost small" data-pk="text">Använd det jag skrev</button>
+          <button class="btn ghost small" data-pk="clear">Töm</button>
+        </div>
+        ${speedDish() ? `<button type="button" class="pkspeed" data-pk="speed"><span aria-hidden="true">⚡</span><span><b>Använd speed dinner: ${esc(speedDish().name)}</b><small>Sedan väljer ni en ny reserv</small></span></button>` : ""}
+        <div class="list" id="pkList"></div>
       </div>
-      ${speedDish() ? `<button type="button" class="pkspeed" data-pk="speed"><span aria-hidden="true">⚡</span><span><b>Använd speed dinner: ${esc(speedDish().name)}</b><small>Sedan väljer ni en ny reserv</small></span></button>` : ""}
-      <div class="list" id="pkList"></div>
+      <div id="pkCombo" class="stack">
+        <div><span class="l">Protein</span><div class="chips wrapchips" id="pkProt" role="group" aria-label="Protein"></div></div>
+        <div><span class="l">Kolhydrat</span><div class="chips wrapchips" id="pkCarb" role="group" aria-label="Kolhydrat"></div></div>
+        <div class="hint" id="pkComboInfo"></div>
+        <div class="sheetbar"><button type="button" class="btn ghost" data-pk="cancel">Avbryt</button><button type="button" class="btn" data-pk="combo">Välj</button></div>
+      </div>
     </div>`, sheet => {
     const draw = () => {
       const q = norm($("#pkSearch").value);
-      const ds = S.dishes.filter(x => !q || norm(x.name).includes(q) || (x.ingredients||[]).some(i => norm(i.n).includes(q)));
+      const ds = fullDishes().filter(x => !q || norm(x.name).includes(q) || (x.ingredients||[]).some(i => norm(i.n).includes(q)));
       const pairs = weekPairs();
       const row = (x, hl) => `<div class="dish${hl ? " pair" : ""}" data-pick="${esc(x.id)}"><div class="t"><div class="n">${esc(x.name)}</div>${pairs.has(x.id) ? `<div class="shared">Delar ${esc(pairs.get(x.id).shared.join(", ").toLowerCase())} med veckan</div>` : ""}<div class="i">${esc((x.ingredients||[]).map(i => i.n).join(", "))}</div><div class="rate"><span>Nyttig ${stars(dishHealth(x), "health")}</span><span>Gott ${stars(dishTaste(x), "taste")}</span></div></div>${dishCost(x) ? `<span class="count">≈ ${kr(dishCost(x))}</span>` : ""}</div>`;
       const top = q ? [] : topPairs([...pairs].filter(([id]) => ds.some(x => x.id === id)), 4).map(([id]) => dishById(id));
       $("#pkList").innerHTML = ds.length ? (top.length ? `<div class="pkhead">Passar ihop med veckans rätter</div>` + top.map(x => row(x, true)).join("") + `<div class="pkhead">Alla rätter</div>` : "") + ds.map(x => row(x, false)).join("")
         : `<div class="dish" style="cursor:default"><div class="t sub">Ingen rätt matchar. Tryck på "Använd det jag skrev" eller skapa rätten under Rätter.</div></div>`;
     };
-    draw();
+    const chips = (kind, sel) => partsOf(kind).map(x => `<button type="button" class="chip" data-part="${esc(x.id)}" data-kind="${kind}" aria-pressed="${x.id === sel}">${esc(x.name)}</button>`).join("") || `<span class="hint">Inga ${kind === "protein" ? "proteiner" : "kolhydrater"} än. Lägg till under Rätter.</span>`;
+    const drawCombo = () => {
+      $("#pkProt").innerHTML = chips("protein", prot);
+      $("#pkCarb").innerHTML = chips("kolhydrat", carb);
+      const parts = [prot, carb].filter(Boolean).map(dishById).filter(Boolean);
+      const cost = parts.reduce((a, x) => a + (dishCost(x) || 0), 0);
+      $("#pkComboInfo").textContent = parts.length ? `${parts.map(x => x.name).join(" + ")}${cost ? ` · ≈ ${kr(cost)}` : ""}` : "Välj ett protein och en kolhydrat.";
+    };
+    const setMode = m => {
+      mode = m;
+      try { localStorage.setItem("kp-pickmode", m); } catch {}
+      $("#pkDish").hidden = m !== "dish"; $("#pkCombo").hidden = m !== "combo";
+      const pm = $("#pkMode"); if (pm) for (const b of pm.children) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
+    };
+    draw(); drawCombo(); setMode(mode);
     $("#pkSearch").addEventListener("input", draw);
     sheet.addEventListener("click", e => {
+      const md = e.target.closest("[data-mode]"); if (md) return setMode(md.dataset.mode);
+      const pt = e.target.closest("[data-part]");
+      if (pt){
+        if (pt.dataset.kind === "protein") prot = prot === pt.dataset.part ? "" : pt.dataset.part;
+        else carb = carb === pt.dataset.part ? "" : pt.dataset.part;
+        return drawCombo();
+      }
       const p = e.target.closest("[data-pick]");
       if (p){ saveMeal(k, { type: "dish", dishId: p.dataset.pick }, which); return closeSheet(); }
       const b = e.target.closest("[data-pk]"); if (!b) return;
+      if (b.dataset.pk === "combo"){
+        if (!prot && !carb) return toast("Välj ett protein och en kolhydrat");
+        saveMeal(k, { type: "combo", proteinId: prot || null, carbId: carb || null }, which);
+      }
       if (b.dataset.pk === "speed") return useSpeed(k);
       if (b.dataset.pk === "rester") saveMeal(k, { type: "rester" }, which);
       if (b.dataset.pk === "out") saveMeal(k, { type: "out" }, which);
@@ -944,10 +902,16 @@ function renderDishes(){
   const missing = MORE_DISHES.filter(m => !S.dishes.some(x => x.id === m.id));
   const moreDone = S.meta && S.meta.seeds && S.meta.seeds.more;
   const moreBtn = missing.length && !moreDone ? `<div class="pairs" style="margin:0 0 12px"><h3>Fler rätter</h3><div class="spread"><span class="hint">${missing.length} vardagsrätter med vanliga ingredienser, till exempel ${esc(missing.slice(0, 3).map(m => m.name.toLowerCase()).join(", "))}.</span><button class="btn small" data-more="1" type="button">Lägg till ${missing.length} rätter</button></div></div>` : "";
-  $("#dishList").innerHTML = moreBtn + `<div class="spread" style="margin:0 2px 8px"><span class="count">${ds.length} av ${S.dishes.length} rätter</span>
+  const partsMissing = SEED_PARTS.filter(m => !S.dishes.some(x => x.id === m.id));
+  const partsDone = S.meta && S.meta.seeds && S.meta.seeds.parts;
+  const partsBtn = partsMissing.length && !partsDone ? `<div class="pairs" style="margin:0 0 12px"><h3>Protein och kolhydrat</h3><div class="spread"><span class="hint">Lägg in vanliga proteiner och kolhydrater, t.ex. köttbullar, falukorv, makaroner och ris. Sedan kan ni kombinera dem fritt i veckomenyn.</span><button class="btn small" data-parts="1" type="button">Lägg in ${partsMissing.length} delar</button></div></div>` : "";
+  const dishRow = x => `<div class="dish" data-dish="${esc(x.id)}"><div class="t"><div class="n">${esc(x.name)}${x.builtin ? "" : `<span class="tag">egen</span>`}</div><div class="i">${esc((x.ingredients||[]).map(i => i.m ? `${i.n} ${i.m}` : i.n).join(", ")) || "Inga ingredienser"}</div>
+      <div class="rate"><span>Nyttig ${stars(dishHealth(x), "health")}${dishKcal(x) ? ` ${dishKcal(x)} kcal` : ""}</span><span>Gott ${stars(dishTaste(x), "taste")}</span></div></div><span class="price${dishCost(x) ? "" : " none"}">${dishCost(x) ? "≈ " + kr(dishCost(x)) : "inget pris"}</span></div>`;
+  const sections = [["", "Rätter"], ["protein", "Proteiner"], ["kolhydrat", "Kolhydrater"]]
+    .map(([kind, title]) => [title, ds.filter(x => (isPart(x) ? x.kind : "") === kind)]).filter(([, g]) => g.length);
+  $("#dishList").innerHTML = moreBtn + partsBtn + `<div class="spread" style="margin:0 2px 8px"><span class="count">${ds.length} av ${S.dishes.length}</span>
       <select class="sortsel" id="dishSort" aria-label="Sortera">${[["name","Sortera: Namn"],["taste","Godast först"],["health","Nyttigast först"],["cost","Billigast först"]].map(([k,n]) => `<option value="${k}"${(S.dishSort || "name") === k ? " selected" : ""}>${n}</option>`).join("")}</select></div>` +
-    (ds.length ? `<div class="list">` + ds.map(x => `<div class="dish" data-dish="${esc(x.id)}"><div class="t"><div class="n">${esc(x.name)}${x.builtin ? "" : `<span class="tag">egen</span>`}</div><div class="i">${esc((x.ingredients||[]).map(i => i.m ? `${i.n} ${i.m}` : i.n).join(", ")) || "Inga ingredienser"}</div>
-      <div class="rate"><span>Nyttig ${stars(dishHealth(x), "health")}${dishKcal(x) ? ` ${dishKcal(x)} kcal` : ""}</span><span>Gott ${stars(dishTaste(x), "taste")}</span></div></div><span class="price${dishCost(x) ? "" : " none"}">${dishCost(x) ? "≈ " + kr(dishCost(x)) : "inget pris"}</span></div>`).join("") + `</div>`
+    (ds.length ? sections.map(([title, g]) => `<div class="group"><h3><span>${title}</span><span>${g.length}</span></h3><div class="list">${g.map(dishRow).join("")}</div></div>`).join("")
       : `<div class="empty">Ingen rätt matchar "${esc(S.search)}".</div>`);
 }
 $("#dishSearch").addEventListener("input", e => { S.search = e.target.value; renderDishes(); });
@@ -961,8 +925,18 @@ $("#dishList").addEventListener("click", async e => {
     const b = writeBatch(fsRef);
     const missing = MORE_DISHES.filter(m => !S.dishes.some(x => x.id === m.id));
     for (const d of missing) b.set(doc(fsRef, "dishes", d.id), { name: d.name, ingredients: d.ingredients, builtin: true, updatedAt: Date.now() });
-    b.set(doc(fsRef, "meta", "seeds"), { more: true, updatedAt: Date.now() });
+    b.set(doc(fsRef, "meta", "seeds"), { more: true, updatedAt: Date.now() }, { merge: true });
     try { await b.commit(); toast(`${missing.length} nya rätter är inlagda`); } catch(err){ showErr(err); mb.disabled = false; }
+    return;
+  }
+  const pb = e.target.closest("[data-parts]");
+  if (pb){
+    pb.disabled = true;
+    const b = writeBatch(fsRef);
+    const missing = SEED_PARTS.filter(m => !S.dishes.some(x => x.id === m.id));
+    for (const d of missing) b.set(doc(fsRef, "dishes", d.id), { name: d.name, kind: d.kind, ingredients: d.ingredients, builtin: true, updatedAt: Date.now() });
+    b.set(doc(fsRef, "meta", "seeds"), { parts: true, updatedAt: Date.now() }, { merge: true });
+    try { await b.commit(); toast(`${missing.length} proteiner och kolhydrater är inlagda`); } catch(err){ showErr(err); pb.disabled = false; }
     return;
   }
   const sb = e.target.closest("[data-seed]");
@@ -980,6 +954,8 @@ function editDish(id){
   const d = id ? dishById(id) : null;
   openSheet(`<h2>${d ? "Redigera rätt" : "Ny rätt"}</h2>
     <form class="stack" id="dishForm">
+      <div><span class="l">Typ</span><div class="who-pick" id="dKind" role="group" aria-label="Typ" style="margin-top:0">${KINDS.map(([k, n]) => `<button type="button" data-kind="${k}" aria-pressed="${(d && isPart(d) ? d.kind : "") === k}">${n}</button>`).join("")}</div>
+        <div class="hint" style="margin-top:4px">Protein och kolhydrat kombineras fritt i veckomenyn, t.ex. köttbullar + makaroner.</div></div>
       <div><label class="l" for="dName">Namn</label><input class="field" style="width:100%" id="dName" value="${esc(d ? d.name : "")}" placeholder="t.ex. Kycklinggryta med ris" required></div>
       <div><label class="l" for="dIng">Ingredienser, en per rad</label>
         <textarea class="field" id="dIng" placeholder="Kycklingfilé, 600 g&#10;Ris, 4 port&#10;Gul lök&#10;Matlagningsgrädde, 2 dl">${esc(d ? ingToText(d.ingredients) : "")}</textarea>
@@ -1004,6 +980,8 @@ function editDish(id){
       $("#dUseEst").addEventListener("click", () => { $("#dCost").value = e.total; });
     };
     drawEst();
+    let kind = d && isPart(d) ? d.kind : "";
+    $("#dKind").addEventListener("click", e => { const b = e.target.closest("[data-kind]"); if (!b) return; kind = b.dataset.kind; for (const x of $("#dKind").children) x.setAttribute("aria-pressed", String(x.dataset.kind === kind)); });
     let taste = dishTaste(d);
     const drawTaste = () => { for (const b of $("#dTaste").children) b.classList.toggle("on", Number(b.dataset.t) <= taste); };
     drawTaste();
@@ -1016,7 +994,7 @@ function editDish(id){
     $("#dIng").addEventListener("input", () => { drawEst(); drawHealth(); });
     $("#dishForm").addEventListener("submit", async e => {
       e.preventDefault();
-      const body = { name: cap($("#dName").value), ingredients: textToIng($("#dIng").value), cost: toPrice($("#dCost").value), taste: taste || null, builtin: d ? !!d.builtin : false, updatedAt: Date.now() };
+      const body = { name: cap($("#dName").value), ingredients: textToIng($("#dIng").value), cost: toPrice($("#dCost").value), taste: taste || null, kind: kind || null, builtin: d ? !!d.builtin : false, updatedAt: Date.now() };
       if (!body.name) return;
       closeSheet();
       try { if (d) await db.doc("dishes/" + d.id).set(body); else await db.collection("dishes").add(body); toast("Rätten är sparad"); }
@@ -1036,7 +1014,6 @@ function render(){
   renderShop();
   renderPlanBadge();
   if (S.sheetDraw) S.sheetDraw();
-  if (S.view === "wish") renderWish();
   if (S.view === "plan") renderPlan();
   if (S.view === "dish") renderDishes();
 }
@@ -1091,7 +1068,6 @@ if (!FIREBASE_CONFIG){
     unsubs.push(db.collection("dishes").onSnapshot(s => { S.dishes = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => a.name.localeCompare(b.name, "sv")); render(); ready(); }, onErr));
     unsubs.push(db.collection("meta").onSnapshot(s => { const o = {}; for (const d of s.docs) o[d.id] = d.data(); S.meta = o; S.metaLoaded = true; render(); }, onErr));
     unsubs.push(db.collection("weeks").onSnapshot(s => { const o = {}; for (const d of s.docs) o[d.id] = d.data(); S.weeks = o; render(); }, onErr));
-    unsubs.push(db.collection("wishes").onSnapshot(s => { S.wishes = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr));
     unsubs.push(db.collection("days").onSnapshot(s => { const o = {}; for (const d of s.docs) o[d.id] = d.data(); S.days = o; render(); ready(); }, onErr));
   });
 }
