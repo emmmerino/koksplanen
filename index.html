@@ -286,7 +286,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { FIREBASE_CONFIG } from "./config.js";
-import { SEED_DISHES, MORE_DISHES, SEED_PARTS } from "./seed.js";
+import { SEED_DISHES as ALL_SEED, MORE_DISHES as ALL_MORE, SEED_PARTS, REMOVED_DISHES } from "./seed.js";
 import { estimateDish, estimateKcal, healthStars, ingredientCost } from "./prices.js";
 import { canonical, sumAmounts, isTrivial, isPantry } from "./ingredients.js";
 (() => {
@@ -296,6 +296,8 @@ const norm = s => String(s || "").trim().toLowerCase();
 const cap = s => { s = String(s || "").trim(); return s ? s[0].toUpperCase() + s.slice(1) : s; };
 const kr = n => Math.round(n).toLocaleString("sv-SE") + " kr";
 const toPrice = v => { const n = Math.round(Number(String(v ?? "").replace(/\s/g, "").replace(",", "."))); return Number.isFinite(n) && n > 0 ? n : null; };
+const SEED_DISHES = ALL_SEED.filter(d => !REMOVED_DISHES.includes(d.id));
+const MORE_DISHES = ALL_MORE.filter(d => !REMOVED_DISHES.includes(d.id));
 const SEED_COST = Object.fromEntries(SEED_DISHES.map(d => [d.id, d.cost]));
 // Pris för en rätt: det ni själva angett, annars starträttens pris, annars en uppskattning från ingredienserna.
 const dishKcal = d => d ? estimateKcal(d.ingredients).perPortion : 0;
@@ -1009,7 +1011,22 @@ function editDish(id){
 }
 
 /* ---------- Render ---------- */
+// Engångsrensning av dubbletter bland de inbyggda rätterna. Körs när både rätter och meta har laddats.
+let cleaning = false;
+async function removeDuplicates(){
+  if (cleaning || !db || !S.metaLoaded || !S.dishesLoaded || !S.dishes.length || (S.meta.cleanup && S.meta.cleanup.dupes1)) return;
+  cleaning = true;
+  const gone = S.dishes.filter(d => REMOVED_DISHES.includes(d.id));
+  const b = writeBatch(fsRef);
+  for (const d of gone) b.delete(doc(fsRef, "dishes", d.id));
+  if (S.meta.speed && REMOVED_DISHES.includes(S.meta.speed.dishId)) b.set(doc(fsRef, "meta", "speed"), { dishId: null, setAt: Date.now() });
+  b.set(doc(fsRef, "meta", "cleanup"), { dupes1: true, removed: gone.map(d => d.name), at: Date.now() }, { merge: true });
+  try { await b.commit(); if (gone.length) toast(`${gone.length} dubbletter bland rätterna är borttagna`); }
+  catch(e){ console.error(e); cleaning = false; }
+}
+
 function render(){
+  setTimeout(removeDuplicates);
   setTimeout(ensureSpeed);
   renderShop();
   renderPlanBadge();
@@ -1065,7 +1082,7 @@ if (!FIREBASE_CONFIG){
       $("#syncState").textContent = "Frånkopplad";
     };
     unsubs.push(db.collection("items").onSnapshot(s => { S.items = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); ready(); }, onErr));
-    unsubs.push(db.collection("dishes").onSnapshot(s => { S.dishes = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => a.name.localeCompare(b.name, "sv")); render(); ready(); }, onErr));
+    unsubs.push(db.collection("dishes").onSnapshot(s => { S.dishes = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => a.name.localeCompare(b.name, "sv")); S.dishesLoaded = true; render(); ready(); }, onErr));
     unsubs.push(db.collection("meta").onSnapshot(s => { const o = {}; for (const d of s.docs) o[d.id] = d.data(); S.meta = o; S.metaLoaded = true; render(); }, onErr));
     unsubs.push(db.collection("weeks").onSnapshot(s => { const o = {}; for (const d of s.docs) o[d.id] = d.data(); S.weeks = o; render(); }, onErr));
     unsubs.push(db.collection("days").onSnapshot(s => { const o = {}; for (const d of s.docs) o[d.id] = d.data(); S.days = o; render(); ready(); }, onErr));

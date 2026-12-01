@@ -1710,3 +1710,17 @@ export const SEED_PARTS = [
   P("k-bulgur", "kolhydrat", "Bulgur", [["Bulgur", "4 port"]]),
   P("k-nudlar", "kolhydrat", "Äggnudlar", [["Äggnudlar", "1 paket"]]),
 ];
+
+// Inbyggda rätter som tagits bort som dubbletter (december 2026). De flesta ersätts av
+// protein + kolhydrat i veckomenyn. Appen tar bort dem en gång och lägger aldrig in dem igen.
+export const REMOVED_DISHES = [
+  "v2-korv-makaroner",        // Falukorv + Makaroner
+  "kottbullar-mos",           // Köttbullar + Potatismos
+  "fiskpinnar",               // Fiskpinnar + Kokt potatis
+  "flaskfile",                // Fläskfilé + Klyftpotatis
+  "v2-kycklinglar-klyftor",   // Kycklinglårfilé + Klyftpotatis
+  "ugnslax",                  // Laxfilé + Kokt potatis
+  "kyckling-ugn",             // samma som kycklinglårfilé med klyftpotatis
+  "v2-gnocchi",               // samma som tortellini med tomatsås
+  "v2-chili-sin-carne",
+];
