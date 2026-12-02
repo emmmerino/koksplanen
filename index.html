@@ -235,7 +235,7 @@ textarea.field{min-height:180px;resize:vertical;width:100%;line-height:1.5}
 
 <div class="wrap login" id="login" hidden>
   <h1>Köksplanen</h1>
-  <p id="loginMsg">Familjens handlingslista och veckomeny. Logga in med ditt Google-konto för att se er gemensamma lista.</p>
+  <p id="loginMsg">Handlingslista, veckomeny och rätter som hela familjen delar. Logga in med ditt Google-konto för att skapa en egen lista, eller för att gå med i en lista du har blivit inbjuden till.</p>
   <div><button class="btn" id="loginBtn">Logga in med Google</button></div>
 </div>
 <div class="wrap" id="app" hidden>
@@ -273,6 +273,17 @@ textarea.field{min-height:180px;resize:vertical;width:100%;line-height:1.5}
       <button class="btn" id="newDish">Ny rätt</button>
     </div>
     <div id="dishList" style="margin-top:14px"></div>
+    <div class="pairs" id="hhBox" hidden>
+      <h3>Dela listan</h3>
+      <div id="hhMembers" class="hint"></div>
+      <div id="hhInvites"></div>
+      <form class="addrow" id="hhInviteForm" style="margin-top:10px">
+        <input class="field" id="hhInvite" type="email" autocomplete="off" placeholder="E-post till den du vill dela med" aria-label="E-postadress att bjuda in">
+        <button class="btn" type="submit">Bjud in</button>
+      </form>
+      <p class="hint" style="margin:8px 0 0">Den du bjuder in loggar in med Google på den adressen och kommer då in i samma lista.</p>
+      <div id="hhOther"></div>
+    </div>
     <div class="who"><span id="whoAmI"></span><button class="btn ghost small" id="logoutBtn" type="button">Logga ut</button></div>
   </section>
 </div>
@@ -290,7 +301,7 @@ textarea.field{min-height:180px;resize:vertical;width:100%;line-height:1.5}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, increment, getDocs, getDocsFromServer, getDoc, query, where, limit, runTransaction, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { FIREBASE_CONFIG } from "./config.js";
 import { SEED_DISHES as ALL_SEED, MORE_DISHES as ALL_MORE, SEED_PARTS, REMOVED_DISHES } from "./seed.js";
 import { estimateDish, estimateKcal, healthStars, ingredientCost } from "./prices.js";
@@ -362,7 +373,9 @@ const today0 = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
 
 /* ---------- Tillstånd ---------- */
 const S = { items: [], dishes: [], days: {}, weeks: {}, view: "shop", offset: 0, search: "", names: {}, meta: {} };
-let db = null, me = null, myName = "", fsRef = null;
+let db = null, me = null, myName = "", fsRef = null, hid = null;
+// All data ligger under households/{hid}, så varje hushåll har sin egen lista.
+const hdoc = (...p) => doc(fsRef, "households", hid, ...p);
 
 function toast(msg){
   const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
@@ -911,8 +924,8 @@ $("#dishList").addEventListener("click", async e => {
     mb.disabled = true;
     const b = writeBatch(fsRef);
     const missing = MORE_DISHES.filter(m => !S.dishes.some(x => x.id === m.id));
-    for (const d of missing) b.set(doc(fsRef, "dishes", d.id), { name: d.name, ingredients: d.ingredients, builtin: true, updatedAt: Date.now() });
-    b.set(doc(fsRef, "meta", "seeds"), { more: true, updatedAt: Date.now() }, { merge: true });
+    for (const d of missing) b.set(hdoc("dishes", d.id), { name: d.name, ingredients: d.ingredients, builtin: true, updatedAt: Date.now() });
+    b.set(hdoc("meta", "seeds"), { more: true, updatedAt: Date.now() }, { merge: true });
     try { await b.commit(); toast(`${missing.length} nya rätter är inlagda`); } catch(err){ showErr(err); mb.disabled = false; }
     return;
   }
@@ -921,8 +934,8 @@ $("#dishList").addEventListener("click", async e => {
     pb.disabled = true;
     const b = writeBatch(fsRef);
     const missing = SEED_PARTS.filter(m => !S.dishes.some(x => x.id === m.id));
-    for (const d of missing) b.set(doc(fsRef, "dishes", d.id), { name: d.name, kind: d.kind, ingredients: d.ingredients, builtin: true, updatedAt: Date.now() });
-    b.set(doc(fsRef, "meta", "seeds"), { parts: true, updatedAt: Date.now() }, { merge: true });
+    for (const d of missing) b.set(hdoc("dishes", d.id), { name: d.name, kind: d.kind, ingredients: d.ingredients, builtin: true, updatedAt: Date.now() });
+    b.set(hdoc("meta", "seeds"), { parts: true, updatedAt: Date.now() }, { merge: true });
     try { await b.commit(); toast(`${missing.length} proteiner och kolhydrater är inlagda`); } catch(err){ showErr(err); pb.disabled = false; }
     return;
   }
@@ -930,7 +943,7 @@ $("#dishList").addEventListener("click", async e => {
   if (sb){
     sb.disabled = true;
     const b = writeBatch(fsRef);
-    for (const d of SEED_DISHES) b.set(doc(fsRef, "dishes", d.id), { name: d.name, ingredients: d.ingredients, cost: d.cost, builtin: true, updatedAt: Date.now() });
+    for (const d of SEED_DISHES) b.set(hdoc("dishes", d.id), { name: d.name, ingredients: d.ingredients, cost: d.cost, builtin: true, updatedAt: Date.now() });
     try { await b.commit(); toast("Starträtterna är inlagda"); } catch(err){ showErr(err); sb.disabled = false; }
     return;
   }
@@ -1003,9 +1016,9 @@ async function removeDuplicates(){
   cleaning = true;
   const gone = S.dishes.filter(d => REMOVED_DISHES.includes(d.id));
   const b = writeBatch(fsRef);
-  for (const d of gone) b.delete(doc(fsRef, "dishes", d.id));
-  if (S.meta.speed && REMOVED_DISHES.includes(S.meta.speed.dishId)) b.set(doc(fsRef, "meta", "speed"), { dishId: null, setAt: Date.now() });
-  b.set(doc(fsRef, "meta", "cleanup"), { dupes1: true, removed: gone.map(d => d.name), at: Date.now() }, { merge: true });
+  for (const d of gone) b.delete(hdoc("dishes", d.id));
+  if (S.meta.speed && REMOVED_DISHES.includes(S.meta.speed.dishId)) b.set(hdoc("meta", "speed"), { dishId: null, setAt: Date.now() });
+  b.set(hdoc("meta", "cleanup"), { dupes1: true, removed: gone.map(d => d.name), at: Date.now() }, { merge: true });
   try { await b.commit(); if (gone.length) toast(`${gone.length} dubbletter bland rätterna är borttagna`); }
   catch(e){ console.error(e); cleaning = false; }
 }
@@ -1021,6 +1034,103 @@ function render(){
 }
 
 
+/* ---------- Hushåll ----------
+   Varje hushåll är ett dokument households/{id} med members (uid), memberEmails och invites (e-post).
+   All data (items, dishes, meta, weeks, days) ligger under hushållet.
+   Familjen som använde appen innan den öppnades för alla får hushållet "familj". Deras gamla data
+   kopieras dit första gången någon av dem loggar in, och originalet ligger kvar som säkerhetskopia. */
+const LEGACY = "familj";
+let authRef = null;
+const OLD_COLLECTIONS = ["items", "dishes", "meta", "weeks", "days"];
+S.household = null; S.invitedTo = [];
+
+async function resolveHousehold(u){
+  const email = (u.email || "").toLowerCase();
+  const hh = collection(fsRef, "households");
+  let saved = null; try { saved = localStorage.getItem("kp-hh"); } catch {}
+  const mine = await getDocs(query(hh, where("members", "array-contains", u.uid)));
+  if (!mine.empty){
+    const pick = mine.docs.find(d => d.id === saved) || mine.docs.find(d => d.id === LEGACY) || mine.docs[0];
+    if (pick.id === LEGACY && !pick.data().migrated) await migrateLegacy();
+    return pick.id;
+  }
+  // Någon i familjen som hade tillgång till den gamla listan. Reglerna släpper bara in dem här.
+  let legacy = true;
+  try { await getDocsFromServer(query(collection(fsRef, "dishes"), limit(1))); }
+  catch(e){ if (e.code === "permission-denied") legacy = false; else throw e; }
+  if (legacy){
+    const ref = doc(hh, LEGACY);
+    await runTransaction(fsRef, async t => {
+      const s = await t.get(ref);
+      if (!s.exists()) t.set(ref, { name: "Familjen", members: [u.uid], memberEmails: [email], invites: [], legacy: true, migrated: false, createdAt: Date.now(), createdBy: u.uid });
+      else if (!s.data().members.includes(u.uid)) t.update(ref, { members: arrayUnion(u.uid), memberEmails: arrayUnion(email) });
+    });
+    const s = await getDoc(ref);
+    if (!s.data().migrated) await migrateLegacy();
+    return LEGACY;
+  }
+  // Inbjuden till någon annans lista: gå med i den.
+  if (email && u.emailVerified){
+    const inv = await getDocsFromServer(query(hh, where("invites", "array-contains", email)));
+    if (!inv.empty){ await joinHousehold(inv.docs[0].id, u); return inv.docs[0].id; }
+  }
+  // Ny användare: ett eget hushåll med starträtterna.
+  const ref = doc(hh);
+  hid = ref.id;
+  await setDoc(ref, { name: myName ? myName + "s hushåll" : "Mitt hushåll", members: [u.uid], memberEmails: [email], invites: [], createdAt: Date.now(), createdBy: u.uid });
+  const b = writeBatch(fsRef);
+  for (const d of SEED_DISHES) b.set(hdoc("dishes", d.id), { name: d.name, ingredients: d.ingredients, cost: d.cost, builtin: true, updatedAt: Date.now() });
+  await b.commit();
+  return ref.id;
+}
+
+async function joinHousehold(id, u){
+  const email = (u.email || "").toLowerCase();
+  await updateDoc(doc(fsRef, "households", id), { members: arrayUnion(u.uid), memberEmails: arrayUnion(email), invites: arrayRemove(email) });
+}
+
+// Kopierar den gamla gemensamma listan till familjens hushåll. Går att köra igen om den avbryts.
+async function migrateLegacy(){
+  $("#syncState").textContent = "Flyttar över er lista…";
+  for (const c of OLD_COLLECTIONS){
+    const snap = await getDocsFromServer(collection(fsRef, c));
+    for (let i = 0; i < snap.docs.length; i += 400){
+      const b = writeBatch(fsRef);
+      for (const d of snap.docs.slice(i, i + 400)) b.set(doc(fsRef, "households", LEGACY, c, d.id), d.data());
+      await b.commit();
+    }
+  }
+  await updateDoc(doc(fsRef, "households", LEGACY), { migrated: true, migratedAt: Date.now() });
+}
+
+function renderHousehold(){
+  const h = S.household;
+  $("#hhBox").hidden = !h;
+  if (!h) return;
+  const others = (h.memberEmails || []).filter(e => e && e !== (authRef?.currentUser?.email || "").toLowerCase());
+  $("#hhMembers").textContent = others.length ? "Listan delas med " + others.join(", ") + "." : "Bara du använder den här listan än.";
+  $("#hhInvites").innerHTML = (h.invites || []).map(e => `<div class="spread" style="margin-top:6px"><span class="hint">Inbjuden: ${esc(e)}</span><button class="btn ghost small" type="button" data-uninvite="${esc(e)}">Ta bort</button></div>`).join("");
+  $("#hhOther").innerHTML = S.invitedTo.map(x => `<div class="spread" style="margin-top:10px"><span class="hint">${esc((x.memberEmails || [])[0] || "Någon")} har bjudit in dig till sin lista.</span><button class="btn small" type="button" data-join="${esc(x.id)}">Byt till den</button></div>`).join("");
+}
+$("#hhInviteForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("#hhInvite").value.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ toast("Skriv en hel e-postadress"); return; }
+  if ((S.household.memberEmails || []).includes(email)){ toast("Den adressen har redan tillgång"); return; }
+  try { await updateDoc(doc(fsRef, "households", hid), { invites: arrayUnion(email) }); $("#hhInvite").value = ""; toast("Inbjudan är sparad"); }
+  catch(err){ showErr(err); }
+});
+$("#hhBox").addEventListener("click", async e => {
+  const un = e.target.closest("[data-uninvite]");
+  if (un){ try { await updateDoc(doc(fsRef, "households", hid), { invites: arrayRemove(un.dataset.uninvite) }); } catch(err){ showErr(err); } return; }
+  const j = e.target.closest("[data-join]");
+  if (j){
+    j.disabled = true;
+    try { await joinHousehold(j.dataset.join, authRef.currentUser); localStorage.setItem("kp-hh", j.dataset.join); location.reload(); }
+    catch(err){ showErr(err); j.disabled = false; }
+  }
+});
+
 /* ---------- Start ---------- */
 try { const v = localStorage.getItem("kp-view"); if (v && TITLES[v]) S.view = v; } catch {}
 setView(S.view);
@@ -1028,8 +1138,8 @@ setView(S.view);
 function makeDb(fs){
   const wrap = s => ({ docs: s.docs.map(d => ({ id: d.id, data: () => d.data() })) });
   return {
-    collection: p => ({ add: d => addDoc(collection(fs, p), d), onSnapshot: (n, e) => onSnapshot(collection(fs, p), s => n(wrap(s)), e) }),
-    doc: p => ({ set: (d, o) => o ? setDoc(doc(fs, p), d, o) : setDoc(doc(fs, p), d), update: d => updateDoc(doc(fs, p), d), delete: () => deleteDoc(doc(fs, p)) }),
+    collection: p => ({ add: d => addDoc(collection(fs, "households", hid, p), d), onSnapshot: (n, e) => onSnapshot(collection(fs, "households", hid, p), s => n(wrap(s)), e) }),
+    doc: p => ({ set: (d, o) => o ? setDoc(hdoc(p), d, o) : setDoc(hdoc(p), d), update: d => updateDoc(hdoc(p), d), delete: () => deleteDoc(hdoc(p)) }),
   };
 }
 
@@ -1039,6 +1149,7 @@ if (!FIREBASE_CONFIG){
 } else {
   const fbApp = initializeApp(FIREBASE_CONFIG);
   const auth = getAuth(fbApp);
+  authRef = auth;
   const provider = new GoogleAuthProvider();
   fsRef = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
   let unsubs = [];
@@ -1049,23 +1160,36 @@ if (!FIREBASE_CONFIG){
     });
   });
   $("#logoutBtn").addEventListener("click", () => signOut(auth));
-  onAuthStateChanged(auth, u => {
+  onAuthStateChanged(auth, async u => {
     unsubs.forEach(f => f()); unsubs = [];
     $("#login").hidden = !!u; $("#app").hidden = !u; $("nav.tabs").hidden = !u;
-    if (!u){ db = null; return; }
+    if (!u){ db = null; hid = null; return; }
     me = u.uid; myName = (u.displayName || u.email || "").split(" ")[0];
     $("#whoAmI").textContent = "Inloggad som " + (u.email || u.displayName || "");
-    db = makeDb(fsRef);
-    let first = 0;
-    const ready = () => { if (++first === 3) $("#syncState").textContent = "Synkad"; };
     const onErr = e => {
       console.error(e);
       if (e.code === "permission-denied"){
         $("#offline").hidden = false;
-        $("#offline").textContent = `Kontot ${u.email} har inte tillgång till listan. Logga ut och välj ett annat konto, eller be den som satte upp appen att lägga till din adress.`;
+        $("#offline").textContent = `Kontot ${u.email} har inte tillgång till den här listan. Logga ut och logga in igen.`;
       } else showErr(e);
       $("#syncState").textContent = "Frånkopplad";
     };
+    $("#syncState").textContent = "Hämtar listan…";
+    try { hid = await resolveHousehold(u); }
+    catch(e){
+      console.error(e);
+      $("#offline").hidden = false;
+      $("#offline").textContent = e.code === "unavailable" ? "Ingen anslutning. Första gången du loggar in behöver du vara uppkopplad." : "Listan kunde inte hämtas (" + (e.code || e.message) + "). Ladda om sidan och försök igen.";
+      $("#syncState").textContent = "Frånkopplad";
+      return;
+    }
+    if (auth.currentUser !== u) return;
+    try { localStorage.setItem("kp-hh", hid); } catch {}
+    db = makeDb(fsRef);
+    let first = 0;
+    const ready = () => { if (++first === 3) $("#syncState").textContent = "Synkad"; };
+    unsubs.push(onSnapshot(doc(fsRef, "households", hid), s => { S.household = s.exists() ? s.data() : null; renderHousehold(); }, onErr));
+    if (u.email) unsubs.push(onSnapshot(query(collection(fsRef, "households"), where("invites", "array-contains", u.email.toLowerCase())), s => { S.invitedTo = s.docs.filter(d => d.id !== hid).map(d => ({ id: d.id, ...d.data() })); renderHousehold(); }, e => console.error(e)));
     unsubs.push(db.collection("items").onSnapshot(s => { S.items = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); ready(); }, onErr));
     unsubs.push(db.collection("dishes").onSnapshot(s => { S.dishes = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => a.name.localeCompare(b.name, "sv")); S.dishesLoaded = true; render(); ready(); }, onErr));
     unsubs.push(db.collection("meta").onSnapshot(s => { const o = {}; for (const d of s.docs) o[d.id] = d.data(); S.meta = o; S.metaLoaded = true; render(); }, onErr));

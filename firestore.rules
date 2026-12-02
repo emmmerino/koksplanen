@@ -1,14 +1,66 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Byt ut adresserna mot era två Google-konton innan reglerna klistras in i Firebase.
+    function signedIn() { return request.auth != null; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+
+    // Familjen som använde appen innan den öppnades för alla. Byt ut adresserna mot
+    // samma adresser som står i reglerna i Firebase-konsolen i dag.
     function familj() {
-      return request.auth != null
-        && request.auth.token.email_verified
-        && request.auth.token.email in ['DIN@gmail.com', 'SAMBO@gmail.com'];
+      return verified() && myEmail() in ['DIN@gmail.com', 'SAMBO@gmail.com'];
     }
-    match /{document=**} {
-      allow read, write: if familj();
+
+    function isMember(hid) {
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/households/$(hid)).data.members;
     }
+
+    // Ett hushåll: { name, members: [uid], memberEmails: [e-post], invites: [e-post], ... }
+    match /households/{hid} {
+      allow read: if signedIn() && (
+        request.auth.uid in resource.data.members
+        || (verified() && myEmail() in resource.data.invites)
+        || (hid == 'familj' && familj()));
+
+      // Skapa ett eget hushåll med bara sig själv som medlem.
+      // Hushållet "familj" kan bara skapas av familjen.
+      allow create: if signedIn()
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.invites is list
+        && request.resource.data.invites.size() <= 20
+        && (hid != 'familj' || familj());
+
+      // Medlemmar kan byta namn, bjuda in och ta bort inbjudningar.
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'invites', 'migrated', 'migratedAt'])
+        && request.resource.data.invites is list
+        && request.resource.data.invites.size() <= 20;
+
+      // Gå med: den som är inbjuden (eller familjen, i hushållet "familj") lägger till sig själv.
+      allow update: if verified()
+        && !(request.auth.uid in resource.data.members)
+        && (myEmail() in resource.data.invites || (hid == 'familj' && familj()))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberEmails', 'invites'])
+        && request.resource.data.members == resource.data.members.concat([request.auth.uid])
+        && request.resource.data.memberEmails.toSet() == resource.data.memberEmails.toSet().union([myEmail()].toSet())
+        && request.resource.data.invites == resource.data.invites.removeAll([myEmail()]);
+
+      allow delete: if false;
+
+      // Listan, rätterna och veckomenyn.
+      match /{col}/{document=**} {
+        allow read, write: if isMember(hid);
+      }
+    }
+
+    // Den gamla gemensamma listan ligger kvar som säkerhetskopia. Familjen kan läsa den,
+    // så att den kan kopieras in i hushållet "familj", men ingen kan längre ändra den.
+    match /items/{id} { allow read: if familj(); }
+    match /dishes/{id} { allow read: if familj(); }
+    match /meta/{id} { allow read: if familj(); }
+    match /weeks/{id} { allow read: if familj(); }
+    match /days/{id} { allow read: if familj(); }
   }
 }

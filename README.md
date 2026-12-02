@@ -1,6 +1,6 @@
 # Köksplanen
 
-Familjens gemensamma handlingslista, veckomeny och rättdatabas. En statisk webbapp (PWA) som hostas på GitHub Pages och synkar i realtid via Firebase Firestore. Inloggning sker med Google, och bara adresserna i `firestore.rules` kommer åt datan.
+Familjens gemensamma handlingslista, veckomeny och rättdatabas. En statisk webbapp (PWA) som hostas på GitHub Pages och synkar i realtid via Firebase Firestore. Vem som helst kan logga in med Google och får då ett eget hushåll med en egen lista. Den som vill dela listan bjuder in andra med deras e-postadress.
 
 ## Filer
 - `index.html` – hela appen
@@ -9,10 +9,17 @@ Familjens gemensamma handlingslista, veckomeny och rättdatabas. En statisk webb
 - `firestore.rules` – vilka konton som får läsa och skriva
 - `sw.js`, `manifest.webmanifest`, `icons/` – gör att appen kan läggas på hemskärmen och starta utan nät
 
+## Hushåll
+- Varje hushåll är dokumentet `households/{id}` med `members` (uid), `memberEmails` och `invites` (e-postadresser).
+- All data (`items`, `dishes`, `meta`, `weeks`, `days`) ligger under hushållet, t.ex. `households/{id}/items`.
+- Den som loggar in första gången går med i ett hushåll som har bjudit in hens adress, annars skapas ett nytt hushåll med starträtterna.
+- Under Rätter finns rutan **Dela listan** där man bjuder in och tar bort inbjudningar.
+- Familjen som använde appen innan den öppnades (adresserna i `familj()` i `firestore.rules`) har hushållet `familj`. Den gamla listan i rotsamlingarna kopieras dit första gången någon av dem loggar in och ligger sedan kvar som skrivskyddad säkerhetskopia.
+
 ## Uppsättning
 1. Skapa ett Firebase-projekt. Slå på Firestore och Authentication med Google som inloggning.
 2. Lägg till en webbapp i projektet och klistra in konfigurationen i `config.js`.
-3. Ange era två e-postadresser i `firestore.rules` och klistra in reglerna under Firestore → Regler.
+3. Ange familjens e-postadresser i `familj()` i `firestore.rules` och klistra in reglerna under Firestore → Regler.
 4. Lägg till `<användarnamn>.github.io` under Authentication → Settings → Authorized domains.
 5. Slå på GitHub Pages för repot (Settings → Pages → Deploy from branch → main / root).
 
