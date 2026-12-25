@@ -284,6 +284,11 @@ textarea.field{min-height:180px;resize:vertical;width:100%;line-height:1.5}
       <p class="hint" style="margin:8px 0 0">Den du bjuder in loggar in med Google på den adressen och kommer då in i samma lista.</p>
       <div id="hhOther"></div>
     </div>
+    <div class="pairs" id="widgetBox" hidden>
+      <h3>Veckomenyn på hemskärmen</h3>
+      <p class="hint" style="margin:0 0 10px">En widget med kvällens middag och resten av veckan. Hämta och installera den först, kom sedan tillbaka hit och koppla den till er lista.</p>
+      <div class="row"><a class="btn ghost small" id="widgetGet" style="text-decoration:none;display:inline-flex;align-items:center">1. Hämta widgeten</a><button class="btn small" id="widgetConnect" type="button">2. Koppla widgeten</button></div>
+    </div>
     <div class="who"><span id="whoAmI"></span><button class="btn ghost small" id="logoutBtn" type="button">Logga ut</button></div>
   </section>
 </div>
@@ -1131,8 +1136,25 @@ $("#hhBox").addEventListener("click", async e => {
   }
 });
 
+/* ---------- Widget på hemskärmen (Android) ----------
+   Widgeten är en egen liten app (emmmerino/widgets, src/koksplanen) som läser veckomenyn direkt ur Firestore.
+   Den får samma inloggning som den här sidan har. Länken anger appens paket, så att ingen annan app kan ta emot den. */
+const WIDGET_APP = "app.koksplanen.widget";
+const WIDGET_APK = "https://github.com/emmmerino/widgets/releases/latest/download/koksplanen.apk";
+$("#widgetBox").hidden = !/Android/i.test(navigator.userAgent);
+$("#widgetGet").href = WIDGET_APK;
+$("#widgetConnect").addEventListener("click", () => {
+  const u = authRef?.currentUser;
+  if (!u || !hid) return toast("Vänta tills listan har hämtats");
+  const key = encodeURIComponent(hid + "." + u.refreshToken);
+  // Saknas appen hämtas den i stället.
+  location.href = `intent://setup?key=${key}#Intent;scheme=koksplanen-widget;package=${WIDGET_APP};S.browser_fallback_url=${encodeURIComponent(WIDGET_APK)};end`;
+});
+
 /* ---------- Start ---------- */
-try { const v = localStorage.getItem("kp-view"); if (v && TITLES[v]) S.view = v; } catch {}
+// Widgeten öppnar appen med ?v=plan, annars visas den flik man var på sist.
+try { const v = new URLSearchParams(location.search).get("v") || localStorage.getItem("kp-view"); if (v && Object.hasOwn(TITLES, v)) S.view = v; } catch {}
+if (location.search) history.replaceState(null, "", location.pathname);
 setView(S.view);
 
 function makeDb(fs){

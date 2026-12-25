@@ -27,4 +27,10 @@ Familjens gemensamma handlingslista, veckomeny och rättdatabas. En statisk webb
 - iPhone: öppna sidan i Safari → Dela → Lägg till på hemskärmen.
 - Android: öppna sidan i Chrome → ⋮ → Installera appen / Lägg till på startskärmen.
 
+## Widget på hemskärmen (Android)
+- Visar kvällens middag och resten av veckan. Appen ligger i [emmmerino/widgets](https://github.com/emmmerino/widgets) (`app/src/koksplanen/`).
+- Under Rätter finns rutan **Veckomenyn på hemskärmen** (bara på Android): hämta widgeten, installera den och tryck **Koppla widgeten**.
+- Widgeten får samma inloggning som webbappen och läser `days` och `dishes` i hushållet. Den ändrar ingenting.
+- `?v=plan` öppnar appen direkt på veckomenyn.
+
 Appen: https://emmmerino.github.io/koksplanen/
