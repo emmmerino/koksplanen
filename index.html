@@ -612,6 +612,7 @@ function renderSpeed(){
 $("#speed").addEventListener("click", e => { if (e.target.closest("[data-speed]")) openSpeedPicker(false); });
 // Tvinga fram ett val när speed dinner saknas och det finns rätter att välja bland.
 function ensureSpeed(){
+  if (openDay) return; // valet för en viss dag öppnas först
   if (S.view !== "plan" || !S.metaLoaded || !fullDishes().length || speedDish() || $("#sheetHost").innerHTML) return;
   openSpeedPicker(true);
 }
@@ -1028,8 +1029,20 @@ async function removeDuplicates(){
   catch(e){ console.error(e); cleaning = false; }
 }
 
+// Från widgeten (?day=2026-12-29): öppna rättvalet för den dagen så snart menyn och rätterna har hämtats.
+let openDay = null;
+function openWantedDay(){
+  if (!openDay || !S.dishesLoaded || !S.daysLoaded) return;
+  const k = openDay; openDay = null;
+  const days = Math.round((new Date(k + "T12:00:00") - new Date(keyOf(today0()) + "T12:00:00")) / 864e5);
+  if (!(days >= 0)) return ensureSpeed(); // inte ett datum, eller en dag som har varit
+  S.offset = Math.floor(days / 7);
+  setView("plan"); renderPlan();
+  openPicker(k, "dinner");
+}
 function render(){
   setTimeout(removeDuplicates);
+  setTimeout(openWantedDay);
   setTimeout(ensureSpeed);
   renderShop();
   renderPlanBadge();
@@ -1152,7 +1165,8 @@ $("#widgetConnect").addEventListener("click", () => {
 });
 
 /* ---------- Start ---------- */
-// Widgeten öppnar appen med ?v=plan, annars visas den flik man var på sist.
+// Widgeten öppnar appen med ?v=plan och en dag, annars visas den flik man var på sist.
+openDay = /^\d{4}-\d\d-\d\d$/.test(new URLSearchParams(location.search).get("day") || "") ? new URLSearchParams(location.search).get("day") : null;
 try { const v = new URLSearchParams(location.search).get("v") || localStorage.getItem("kp-view"); if (v && Object.hasOwn(TITLES, v)) S.view = v; } catch {}
 if (location.search) history.replaceState(null, "", location.pathname);
 setView(S.view);
@@ -1216,7 +1230,7 @@ if (!FIREBASE_CONFIG){
     unsubs.push(db.collection("dishes").onSnapshot(s => { S.dishes = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => a.name.localeCompare(b.name, "sv")); S.dishesLoaded = true; render(); ready(); }, onErr));
     unsubs.push(db.collection("meta").onSnapshot(s => { const o = {}; for (const d of s.docs) o[d.id] = d.data(); S.meta = o; S.metaLoaded = true; render(); }, onErr));
     unsubs.push(db.collection("weeks").onSnapshot(s => { const o = {}; for (const d of s.docs) o[d.id] = d.data(); S.weeks = o; render(); }, onErr));
-    unsubs.push(db.collection("days").onSnapshot(s => { const o = {}; for (const d of s.docs) o[d.id] = d.data(); S.days = o; render(); ready(); }, onErr));
+    unsubs.push(db.collection("days").onSnapshot(s => { const o = {}; for (const d of s.docs) o[d.id] = d.data(); S.days = o; S.daysLoaded = true; render(); ready(); }, onErr));
   });
 }
 })();
